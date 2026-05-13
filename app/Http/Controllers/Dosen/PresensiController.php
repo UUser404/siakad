@@ -26,16 +26,16 @@ class PresensiController extends Controller
     public function index()
     {
         $dosen = Auth::user()->dosen;
-        
+
         if (!$dosen) {
             abort(403, 'Unauthorized');
         }
 
         $kelasList = $this->presensiService->getKelasByDosen($dosen->id);
-        
+
         // Group by semester
         $kelasGrouped = $kelasList->groupBy(fn($k) => $k->mataKuliah->semester ?? 0);
-        
+
         // Get semester list for filter
         $semesterList = $kelasList->pluck('mataKuliah.semester')->unique()->sort()->values();
 
@@ -48,7 +48,7 @@ class PresensiController extends Controller
     public function showKelas(Kelas $kelas)
     {
         $dosen = Auth::user()->dosen;
-        
+
         if ($kelas->dosen_id !== $dosen->id) {
             abort(403, 'Anda tidak memiliki akses ke kelas ini');
         }
@@ -66,7 +66,7 @@ class PresensiController extends Controller
     public function createPertemuan(Kelas $kelas)
     {
         $dosen = Auth::user()->dosen;
-        
+
         if ($kelas->dosen_id !== $dosen->id) {
             abort(403, 'Anda tidak memiliki akses ke kelas ini');
         }
@@ -74,7 +74,7 @@ class PresensiController extends Controller
         $kelas->load(['mataKuliah', 'jadwal']);
         $jadwalList = $kelas->jadwal;
         $nextPertemuanKe = [];
-        
+
         foreach ($jadwalList as $jadwal) {
             $nextPertemuanKe[$jadwal->id] = $this->presensiService->getNextPertemuanKe($jadwal->id);
         }
@@ -88,7 +88,7 @@ class PresensiController extends Controller
     public function storePertemuan(Request $request, Kelas $kelas)
     {
         $dosen = Auth::user()->dosen;
-        
+
         if ($kelas->dosen_id !== $dosen->id) {
             abort(403, 'Anda tidak memiliki akses ke kelas ini');
         }
@@ -126,6 +126,21 @@ class PresensiController extends Controller
         return redirect()->route('dosen.presensi.input', $pertemuan)
             ->with('success', 'Pertemuan berhasil dibuat. Silakan input presensi.');
     }
+    /**
+     * Hapus pertemuan
+     */
+    public function deletePertemuan(Pertemuan $pertemuan)
+    {
+        $dosen = Auth::user()->dosen;
+        $kelas = $pertemuan->jadwalKuliah->kelas;
+        if ($kelas->dosen_id !== $dosen->id) {
+            abort(403, 'Anda tidak memiliki akses ke pertemuan ini');
+        }
+        $pertemuan->delete();
+
+        return redirect()->route('dosen.presensi.kelas', $kelas)
+            ->with('success', 'Pertemuan berhasil dihapus');
+    }
 
     /**
      * Form input presensi
@@ -134,14 +149,14 @@ class PresensiController extends Controller
     {
         $dosen = Auth::user()->dosen;
         $kelas = $pertemuan->jadwalKuliah->kelas;
-        
+
         if ($kelas->dosen_id !== $dosen->id) {
             abort(403, 'Anda tidak memiliki akses ke pertemuan ini');
         }
 
         $pertemuan->load(['jadwalKuliah.kelas.mataKuliah', 'presensi']);
         $mahasiswaList = $this->presensiService->getMahasiswaByKelas($kelas->id);
-        
+
         // Get existing presensi data
         $existingPresensi = $pertemuan->presensi->keyBy('mahasiswa_id');
 
@@ -155,7 +170,7 @@ class PresensiController extends Controller
     {
         $dosen = Auth::user()->dosen;
         $kelas = $pertemuan->jadwalKuliah->kelas;
-        
+
         if ($kelas->dosen_id !== $dosen->id) {
             abort(403, 'Anda tidak memiliki akses ke pertemuan ini');
         }
